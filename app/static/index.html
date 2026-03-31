@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AstroClaw: Orbital Insight Dashboard</title>
+    <link rel="icon" href="/media/logo.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/dashboard/css/style.css">
+</head>
+
+<body>
+    <header class="header">
+        <div class="header-left">
+            <h1>AstroClaw: Orbital Insight</h1>
+        </div>
+        <div class="header-info">
+            <span class="status-badge live">● Live</span>
+            <span id="last-update" class="card-label">Last Update: --</span>
+            <span id="data-age" class="card-label">Data Age: --</span>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- Stats Grid -->
+        <div class="stats-grid">
+            <div class="stat-card cyan">
+                <div class="card-label">Total Satellites</div>
+                <div class="stat-value cyan" id="stat-satellites">0</div>
+                <div class="card-label">Active Spacecraft</div>
+            </div>
+            <div class="stat-card purple">
+                <div class="card-label">Tracked Debris</div>
+                <div class="stat-value purple" id="stat-debris">0</div>
+                <div class="card-label">Objects ≥ 1cm</div>
+            </div>
+            <div class="stat-card green">
+                <div class="card-label">Total Objects</div>
+                <div class="stat-value green" id="stat-total">0</div>
+                <div class="card-label">Space Domain</div>
+            </div>
+            <div class="stat-card red">
+                <div class="card-label">Generation Time</div>
+                <div class="stat-value red" id="stat-time">0ms</div>
+                <div class="card-label">API Response</div>
+            </div>
+        </div>
+
+        <!-- Autonomous Status Row -->
+        <div class="stats-grid">
+            <div class="card" style="grid-column: span 2;">
+                <div class="card-header">
+                    <span class="card-title">Autonomous Status</span>
+                    <span class="card-label">Maneuver Manager</span>
+                </div>
+                <div id="autonomous-status" class="status-grid">
+                    <!-- Status will be dynamically inserted -->
+                </div>
+            </div>
+            <div class="card" style="grid-column: span 2;">
+                <div class="card-header">
+                    <span class="card-title">Conjunction Alerts</span>
+                    <span class="card-label">24h Forecast</span>
+                </div>
+                <div id="conjunction-alerts" class="alerts-container">
+                    <!-- Alerts will be dynamically inserted -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Grid -->
+        <div class="grid">
+            <!-- 2D Orbit View -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">2D Orbit View</span>
+                    <span class="card-label">Equatorial Projection</span>
+                </div>
+                <div class="canvas-container" id="orbit-canvas-container">
+                    <canvas id="orbit-canvas"></canvas>
+                </div>
+                <div class="legend">
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: var(--accent-cyan);"></div>
+                        <span>LEO Satellites</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: var(--accent-purple);"></div>
+                        <span>MEO Satellites</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: var(--accent-green);"></div>
+                        <span>GEO Satellites</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: var(--text-secondary);"></div>
+                        <span>Debris</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Ground Track Map -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Ground Track Map</span>
+                    <span class="card-label">Mercator Projection</span>
+                </div>
+                <div class="canvas-container" id="ground-track-container">
+                    <canvas id="ground-track-canvas"></canvas>
+                </div>
+            </div>
+
+            <!-- Bullseye Plot -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Bullseye Plot</span>
+                    <span class="card-label">Approach Analysis</span>
+                </div>
+                <div class="canvas-container" id="bullseye-container">
+                    <canvas id="bullseye-canvas"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Second Row -->
+        <div class="grid">
+            <!-- Resource Heatmaps -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Resource Heatmaps</span>
+                    <span class="card-label">Fuel & Efficiency</span>
+                </div>
+                <div class="canvas-container" id="heatmap-container">
+                    <canvas id="heatmap-canvas"></canvas>
+                </div>
+            </div>
+
+            <!-- Satellite Table -->
+            <div class="card" style="grid-column: span 2;">
+                <div class="card-header">
+                    <span class="card-title">Satellite Status</span>
+                    <span class="card-label">Real-time Telemetry</span>
+                </div>
+                <div class="table-container" style="max-height: 300px; overflow-y: auto;">
+                    <table id="satellite-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Orbit</th>
+                                <th>Latitude</th>
+                                <th>Longitude</th>
+                                <th>Altitude (km)</th>
+                                <th>Inclination (°)</th>
+                                <th>Fuel (kg)</th>
+                                <th>Efficiency</th>
+                            </tr>
+                        </thead>
+                        <tbody id="satellite-table-body">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Third Row -->
+        <div class="grid full-width">
+            <!-- Maneuver Timeline -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Maneuver Timeline</span>
+                    <span class="card-label">Planned Operations</span>
+                </div>
+                <div class="timeline-container" id="timeline-container">
+                    <!-- Timeline items will be dynamically inserted -->
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="/dashboard/js/dashboard.js" defer></script>
+</body>
+
+</html>
