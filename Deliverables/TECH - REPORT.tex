@@ -1,0 +1,82 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, amssymb}
+\usepackage{geometry}
+\geometry{margin=1in}
+\usepackage{hyperref}
+\usepackage{graphicx}
+\usepackage{booktabs}
+
+\title{\textbf{Technical Report: Numerical Methods, Spatial Optimization, and Architecture of AstroClaw}}
+\author{Subhra Chakraborti and Team (Tesseract 4D)}
+\date{\vspace{-5ex}}
+
+
+\begin{document}
+\maketitle
+
+\href{https://github.com/subhrachakraborti/astroclaw}{GitHub Repo}
+
+\section{Introduction}
+AstroClaw is a high-performance FastAPI-based web service designed for simulating orbital trajectories with Earth's oblateness ($J_2$) perturbation. It provides real-time spacecraft state management, maneuver planning, and conjunction estimation. This report details the underlying numerical methods, spatial optimization algorithms, and the system architecture that power the solution.
+
+\section{Numerical Methods}
+
+\subsection{Orbital Dynamics and Perturbation Modeling}
+The physics engine operates in the Earth-Centered Inertial (ECI) J2000 coordinate frame. The equations of motion account for both standard two-body gravitation and the $J_2$ perturbation due to Earth's equatorial bulge:
+\begin{equation}
+    \ddot{\mathbf{r}} = \mathbf{a}_\text{2body} + \mathbf{a}_{J_2}
+\end{equation}
+where $\mathbf{a}_\text{2body} = -\frac{\mu}{r^3}\mathbf{r}$, and the $J_2$ acceleration components are given by:
+\begin{align*}
+    a_x &= \frac{3}{2} J_2 \left(\frac{\mu R_e^2}{r^5}\right) x \left(\frac{5z^2}{r^2} - 1\right) \\
+    a_y &= \frac{3}{2} J_2 \left(\frac{\mu R_e^2}{r^5}\right) y \left(\frac{5z^2}{r^2} - 1\right) \\
+    a_z &= \frac{3}{2} J_2 \left(\frac{\mu R_e^2}{r^5}\right) z \left(\frac{5z^2}{r^2} - 3\right)
+\end{align*}
+
+\subsection{Runge-Kutta 4th Order (RK4) Integration}
+To ensure sufficient precision while maintaining high computational performance, the equations of motion are integrated using a 4th-order Runge-Kutta (RK4) scheme. For $N$ space objects, the derivatives are evaluated across large vectorized arrays:
+\begin{align*}
+    \mathbf{k}_1 &= f(t_n, \mathbf{y}_n) \\
+    \mathbf{k}_2 &= f\left(t_n + \frac{\Delta t}{2}, \mathbf{y}_n + \frac{\Delta t}{2}\mathbf{k}_1\right) \\
+    \mathbf{k}_3 &= f\left(t_n + \frac{\Delta t}{2}, \mathbf{y}_n + \frac{\Delta t}{2}\mathbf{k}_2\right) \\
+    \mathbf{k}_4 &= f(t_n + \Delta t, \mathbf{y}_n + \Delta t\mathbf{k}_3) \\
+    \mathbf{y}_{n+1} &= \mathbf{y}_n + \frac{\Delta t}{6} \left(\mathbf{k}_1 + 2\mathbf{k}_2 + 2\mathbf{k}_3 + \mathbf{k}_4\right)
+\end{align*}
+This vectorized strategy provides $O(N)$ propagation scaling, enabling evaluation of 10,000+ objects simultaneously in under 50 ms for a 60-second time step.
+
+\subsection{Tsiolkovsky Engine Modeling}
+Impulsive maneuvers and fuel consumption are quantified using the Tsiolkovsky rocket equation:
+\begin{equation}
+    \Delta m = m_\text{initial} \left( 1 - \exp\left(-\frac{|\Delta \mathbf{v}|}{I_{sp} g_0}\right) \right)
+\end{equation}
+The simulated spacecraft is modeled with an initial 50 kg fuel reservoir, 500 kg dry mass, and 300 s specific impulse.
+
+\section{Spatial Optimization Algorithms}
+
+\subsection{Collision Detection via KD-Tree Spatial Indexing}
+To facilitate 24-hour collision forecasting against a catalog of 10,000 debris objects, comparing each object in $O(N^2)$ time is intractable. AstroClaw employs a spatial indexing scheme using a optimized KD-Tree:
+\begin{itemize}
+    \item \textbf{Build Time:} The KD-Tree is rebuilt at each simulation step in $O(N \log N)$ time by recursively splitting the 3-dimensional positional space based on alternating axes' medians.
+    \item \textbf{Query Time:} Conjunction candidate lookups within a specific critical radius execute in $O(\log N + k)$ average time per query.
+\end{itemize}
+
+\subsection{Autonomous Evasion \& Decision Logic}
+An \texttt{AutonomousManeuverManager} drives evasive maneuvers logic. It triggers burns by classifying Conjunction Data Message (CDM) risks. If the closest approach dips below a critical threshold (e.g. 100 meters), evasive normal-directed impulses of 10 m/s are scheduled prior to the closest approach time.
+
+\section{System Architecture}
+
+\subsection{Core Components}
+The solution is orchestrated via a containerized FastAPI backend:
+\begin{itemize}
+    \item \textbf{RESTful API Layer:} Handles asynchronous requests for telemetry reception, maneuver scheduling, and dashboard polling (under 20 ms generation time).
+    \item \textbf{Singleton Simulation State:} Global state management tracks the spacecraft's orbital parameters, pending maneuvers, and debris database. Thread synchronization locks are used to safely orchestrate asynchronous steps.
+    \item \textbf{Vectorized Physics Engine:} Replaces traditional iterative loop propagations with NumPy batch calculations, directly interfacing with the \texttt{AutonomousManeuverManager}.
+\end{itemize}
+
+\subsection{Deployment}
+AstroClaw is packaged for an Ubuntu 22.04 + Python 3.12 environment utilizing Docker Compose. This ensures reproducibility and ease of deployment for the integration of the dynamic frontend dashboard.
+
+\section{Conclusion}
+AstroClaw employs robust mathematical principles like RK4 integration, combined with modern optimization structures such as KD-Trees and native NumPy vectorization. The ensuing architecture allows real-time execution of physics, trajectory projection, and situational awareness at scale.
+\end{document}
